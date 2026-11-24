@@ -603,8 +603,9 @@ class GCBLLoss(nn.Module):
     The projector parameters are included in the model's optimizer
     automatically (via nn.Module registration in the loss function).
 
-    Ref: Inspired by Li et al., "Guided Contrastive Boundary Learning
-         for Semantic Segmentation", PR 2024.
+    Ref: Inspired by Qiu et al., "Guided Contrastive Boundary Learning
+         for Semantic Segmentation", Pattern Recognition 155, 110723 (2024),
+         doi:10.1016/j.patcog.2024.110723.
 
     Args:
         num_classes: Number of segmentation classes.
