@@ -139,7 +139,10 @@ class TestGem15Naming:
     def test_cell_id_matches_catalog_examples(self):
         assert gem15.cell_id(-50.5, -20.5) == ("m30_m60", "wm51sm21")
         assert gem15.cell_id(-90.5, -0.5) == ("m10_m100", "wm91sm1")
-        assert gem15.cell_id(5.5, 12.5) == ("p10_p0", "wp5sp12")
+        # [2026-11-26] cell names carry no "p" (live catalog: p10_p0/w5s12; wp5sp12 is 404)
+        assert gem15.cell_id(5.5, 12.5) == ("p10_p0", "w5s12")
+        assert gem15.cell_id(14.5, 47.5) == ("p40_p10", "w14s47")
+        assert gem15.cell_id(-8.2, 40.0) == ("p40_m10", "wm9s40")
 
     def test_cells_for_bounds(self):
         assert gem15.cells_for_bounds((-50.6, -20.6, -50.4, -20.4)) == [("m30_m60", "wm51sm21")]

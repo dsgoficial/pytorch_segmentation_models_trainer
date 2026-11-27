@@ -64,12 +64,20 @@ def _signed(v: int) -> str:
     return f"m{abs(v)}" if v < 0 else f"p{v}"
 
 
+def _signed_cell(v: int) -> str:
+    """Cell-name sign convention: ``-51 -> 'm51'``, ``12 -> '12'``, ``0 -> '0'``.
+    Unlike the group folders, cell names carry no ``p`` for non-negative values
+    (checked against the live STAC catalog, 2026-11-26: ``p40_p10/w14s47``)."""
+    return f"m{abs(v)}" if v < 0 else f"{v}"
+
+
 def cell_id(lon: float, lat: float) -> Tuple[str, str]:
     """``(group, cell)`` of the 1x1 degree GEM-15 cell containing a point,
-    e.g. ``(-50.5, -20.5) -> ("m30_m60", "wm51sm21")``."""
+    e.g. ``(-50.5, -20.5) -> ("m30_m60", "wm51sm21")`` and
+    ``(14.5, 47.5) -> ("p40_p10", "w14s47")``."""
     west, south = math.floor(lon), math.floor(lat)
     group = f"{_signed(10 * math.floor(south / 10))}_{_signed(10 * math.floor(west / 10))}"
-    return group, f"w{_signed(west)}s{_signed(south)}"
+    return group, f"w{_signed_cell(west)}s{_signed_cell(south)}"
 
 
 def cells_for_bounds(bounds_wgs84: Bounds) -> List[Tuple[str, str]]:
