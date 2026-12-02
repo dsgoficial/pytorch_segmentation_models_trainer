@@ -53,6 +53,10 @@ class FewShotEpisodesConfig:
         mask_base_path: Prefix for relative mask paths in the index.
         window_index_mask_path_key: Column with the mask path.
         window_index_coordinate_mode: ``auto``, ``pixel`` or ``bounds``.
+        mask_class_mapping: Optional ``{source: target}`` remapping of the
+            masks before measuring the novel-class fractions (e.g. to bring
+            raw labels into the hierarchy's index space). Masks may also be
+            ``.npz`` windows (``NpzWindowDataset``).
         ignore_index: Mask value excluded from the fractions.
         selection: Optional label-free selection with a frozen base model:
             ``method`` (``random`` | ``kcenter``), ``uncertainty`` (``null`` |
@@ -90,6 +94,7 @@ class FewShotEpisodesConfig:
     window_index_mask_path_key: str = "mask_path"
     window_index_coordinate_mode: str = "auto"
     ignore_index: int = 255
+    mask_class_mapping: Optional[Dict[int, int]] = None
     selection: Optional[Dict[str, Any]] = None
 
 

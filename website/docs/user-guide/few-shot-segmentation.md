@@ -48,6 +48,37 @@ taken for every K, so supports are **nested** (K=1 ⊂ K=3 ⊂ …) and identica
 for every method. The window index may use pixel or bounds columns (same
 formats as `MBTilesMaskWindowedDataset`).
 
+### Pre-extracted windows (`NpzWindowDataset`) and several mothers
+
+Datasets distributed as one `.npz` file per window (array `rgb` `(C, H, W)` and
+`mask` `(H, W)`) are read by `NpzWindowDataset`, listed by the `.npz` path in a
+`mask_path` column — so an episodes CSV can be injected as its
+`window_index_cache`, and external-embedding caches named `<window id>.npz`
+(`AefCacheLoader`, `OlmoEarthCacheLoader`) match `Path(mask_path).stem`. The
+episode builder reads `.npz` masks whole (offsets ignored) and applies
+`mask_class_mapping` before measuring the novel-class fractions, which lets raw
+labels be brought into the hierarchy's index space. Example with two mothers
+(OpenEarthMap: rangeland + agriculture → low vegetation, developed space + road
+→ built surface):
+
+```yaml
+fewshot_episodes:
+  window_index_cache: /data/oem/train.csv   # mask_path,row_off,col_off,width,height
+  novel_classes: [6, 7]                      # agriculture, road (oracle indices)
+  mask_class_mapping: {0: 255, 1: 0, 2: 1, 3: 2, 4: 7, 5: 3, 6: 4, 7: 6, 8: 5}
+  shots: [5]
+  n_draws: 5
+  output_csv: outputs/episodes/oem.csv
+train_dataset:
+  _target_: pytorch_segmentation_models_trainer.dataset_loader.npz_window_dataset.NpzWindowDataset
+  window_index_cache: /data/oem/train.csv
+  mask_class_mapping: {0: 255, 1: 0, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 1, 8: 5}   # base model: 6 classes
+gfss:
+  hierarchy: {1: [1, 6], 2: [2, 7]}
+```
+
+See `conf/examples/npz_window_dataset.yaml`.
+
 ### Diversity- and uncertainty-driven supports (optional)
 
 By default supports are drawn at random. A `selection` block computes, with a

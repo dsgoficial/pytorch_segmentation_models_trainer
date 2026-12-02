@@ -34,6 +34,9 @@ from tqdm import tqdm
 from pytorch_segmentation_models_trainer.config_definitions.few_shot_config import (
     FewShotEpisodesConfig,
 )
+from pytorch_segmentation_models_trainer.dataset_loader.mask_class_mapping import (
+    build_mask_class_lut,
+)
 from pytorch_segmentation_models_trainer.dataset_loader.mbtiles_mask_dataset import (
     MBTilesMaskWindowedDataset,
 )
@@ -57,14 +60,19 @@ def compute_class_fractions(
     records: Sequence[Dict[str, Any]],
     classes: Sequence[int],
     ignore_index: int = 255,
+    class_lut: Optional[np.ndarray] = None,
 ) -> np.ndarray:
     """Fraction of each class over the valid pixels of each mask window.
 
     Args:
         records: Window records with ``mask_path`` (resolved), ``row_off``,
-            ``col_off``, ``width`` and ``height`` (pixel units).
+            ``col_off``, ``width`` and ``height`` (pixel units). A ``mask_path``
+            ending in ``.npz`` is read as a whole pre-extracted window (array
+            ``mask``, as in ``NpzWindowDataset``) and the offsets are ignored.
         classes: Mask values to measure.
         ignore_index: Mask value excluded from the denominator.
+        class_lut: Optional lookup table (``build_mask_class_lut``) applied to
+            each mask before counting.
 
     Returns:
         ``float64`` array of shape ``(len(records), len(classes))``. Windows
@@ -72,9 +80,15 @@ def compute_class_fractions(
     """
     out = np.zeros((len(records), len(classes)), dtype=np.float64)
     for i, rec in enumerate(tqdm(records, desc="Class fractions", leave=False)):
-        window = Window(rec["col_off"], rec["row_off"], rec["width"], rec["height"])
-        with rasterio.open(rec["mask_path"]) as src:
-            mask = src.read(1, window=window)
+        if str(rec["mask_path"]).endswith(".npz"):
+            with np.load(rec["mask_path"]) as z:
+                mask = np.asarray(z["mask"])
+        else:
+            window = Window(rec["col_off"], rec["row_off"], rec["width"], rec["height"])
+            with rasterio.open(rec["mask_path"]) as src:
+                mask = src.read(1, window=window)
+        if class_lut is not None:
+            mask = class_lut[mask]
         n_valid = int((mask != ignore_index).sum())
         if n_valid == 0:
             continue
@@ -251,7 +265,12 @@ def build_fewshot_episodes(cfg: DictConfig) -> str:
         mask_base_path=Path(ep.mask_base_path) if ep.mask_base_path else None,
     )
     novel: List[int] = list(ep.novel_classes)
-    fractions = compute_class_fractions(records, novel, ignore_index=ep.ignore_index)
+    fractions = compute_class_fractions(
+        records,
+        novel,
+        ignore_index=ep.ignore_index,
+        class_lut=build_mask_class_lut(ep.get("mask_class_mapping", None)),
+    )
     sel = (
         OmegaConf.to_container(ep.selection, resolve=True)
         if ep.get("selection", None) is not None

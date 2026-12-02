@@ -19,6 +19,11 @@
 
 - The `benchmark` job now measures coverage and uploads it to Codecov under a new `benchmark` flag. The benchmark tests are skipped in the `build` job (no `benchmark` extra there), so without this upload `tools/benchmark/` counted as 0% and project coverage dropped.
 
+## Few-shot: pre-extracted `.npz` windows and class mapping in episodes
+
+- New `dataset_loader/npz_window_dataset.py` (`NpzWindowDataset`): image/mask windows stored as one `.npz` per window (arrays `rgb` and `mask`), listed by path in a `mask_path` column. Same output as `MBTilesMaskWindowedDataset` (with `mask_path`/`row_off`/`col_off` metadata), optional `mask_class_mapping` and Albumentations pipeline. Episodes CSVs and the `AefCacheLoader`/`OlmoEarthCacheLoader` keying (`Path(mask_path).stem`) work unchanged, which is what GFSS on OpenEarthMap-style caches needs.
+- `tools/few_shot/episodes.py`: `compute_class_fractions` reads `.npz` masks whole and accepts a `class_lut`; `FewShotEpisodesConfig.mask_class_mapping` applies it, so novel-class fractions can be measured in the hierarchy's index space (e.g. two mothers, each split into two children).
+
 ## Security: dependency updates for open Dependabot alerts
 
 - `uv.lock`: aiohttp 3.14.5, certifi 2026.10.23, filelock 4.2.12, hydra-core 1.3.8, mako 1.4.3, multidict 7.2.1, pillow 13.0.0, pyasn1 0.6.5, setuptools 84.2.1, urllib3 2.8.0 (yarl 1.25.1 follows multidict). torch is unchanged: the main resolution already has 2.13.0, and the remaining alerts refer to 2.4.1 in the `gpu-ml` fork, which the CUDA 12 RAPIDS stack holds back.

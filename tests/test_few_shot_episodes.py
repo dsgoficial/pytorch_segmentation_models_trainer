@@ -249,3 +249,48 @@ def test_interpolations_to_the_root_config_are_resolved(mask_dir, tmp_path):
         }
     )
     assert build_fewshot_episodes(cfg) == str(tmp_path / "e.csv")
+
+
+class TestNpzWindowsAndClassMapping:
+    def _npz(self, path, mask):
+        np.savez(path, rgb=np.zeros((3,) + mask.shape, np.uint8), mask=mask.astype(np.uint8))
+
+    def test_npz_mask_is_read_whole_and_lut_applied(self, tmp_path):
+        from pytorch_segmentation_models_trainer.dataset_loader.mask_class_mapping import (
+            build_mask_class_lut,
+        )
+
+        m = np.array([[3, 3], [7, 255]])
+        self._npz(tmp_path / "w.npz", m)
+        recs = [{"mask_path": tmp_path / "w.npz", "row_off": 0, "col_off": 0, "width": 2, "height": 2}]
+        np.testing.assert_allclose(compute_class_fractions(recs, [3, 7]), [[2 / 3, 1 / 3]])
+        lut = build_mask_class_lut({3: 7})
+        np.testing.assert_allclose(compute_class_fractions(recs, [3, 7], class_lut=lut), [[0.0, 1.0]])
+
+    def test_build_episodes_from_npz_index_with_mapping(self, tmp_path):
+        rows = []
+        for i in range(4):
+            m = np.full((4, 4), 0)
+            m[:2] = 3 if i % 2 == 0 else 6
+            self._npz(tmp_path / f"w{i}.npz", m)
+            rows.append({"mask_path": f"w{i}.npz", "row_off": 0, "col_off": 0, "width": 4, "height": 4})
+        idx = tmp_path / "idx.csv"
+        pd.DataFrame(rows).to_csv(idx, index=False)
+        out = tmp_path / "ep.csv"
+        cfg = OmegaConf.create(
+            {
+                "fewshot_episodes": {
+                    "window_index_cache": str(idx),
+                    "mask_base_path": str(tmp_path),
+                    "novel_classes": [7, 6],
+                    "shots": [1],
+                    "n_draws": 1,
+                    "mask_class_mapping": {3: 7},
+                    "output_csv": str(out),
+                }
+            }
+        )
+        build_fewshot_episodes(cfg)
+        ep = pd.read_csv(out)
+        assert set(ep.novel_class) == {6, 7}
+        assert set(ep[ep.novel_class == 7].mask_path.str[-6:]) <= {"w0.npz", "w2.npz"}

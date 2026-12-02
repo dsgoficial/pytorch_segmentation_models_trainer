@@ -1,0 +1,22 @@
+# GFSS on pre-extracted .npz windows (e.g. OpenEarthMap cache) with two mothers.
+# Raw OEM labels: 0 unlabeled, 1 bareland, 2 rangeland, 3 developed space, 4 road, 5 tree,
+# 6 water, 7 agriculture land, 8 building. Oracle index space (8 classes): 0 bareland, 1 rangeland, 2 developed space, 3 tree, 4 water,
+# 5 building, 6 agriculture land, 7 road. Base model (6 classes): rangeland+agriculture -> 1,
+# developed space+road -> 2.
+fewshot_episodes:
+  window_index_cache: /data/oem/train.csv   # columns: mask_path,row_off,col_off,width,height
+  novel_classes: [6, 7]
+  mask_class_mapping: {0: 255, 1: 0, 2: 1, 3: 2, 4: 7, 5: 3, 6: 4, 7: 6, 8: 5}
+  shots: [5]
+  n_draws: 5
+  output_csv: outputs/episodes/oem.csv
+train_dataset:
+  _target_: pytorch_segmentation_models_trainer.dataset_loader.npz_window_dataset.NpzWindowDataset
+  window_index_cache: /data/oem/train.csv
+  mask_class_mapping: {0: 255, 1: 0, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 1, 8: 5}
+  return_metadata: true
+  augmentation_list:
+    - _target_: albumentations.Normalize
+    - _target_: albumentations.pytorch.ToTensorV2
+gfss:
+  hierarchy: {1: [1, 6], 2: [2, 7]}
