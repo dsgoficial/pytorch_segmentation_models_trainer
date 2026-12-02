@@ -5,6 +5,8 @@ title: Pipeline
 
 # Pipeline
 
+For public or private model evaluations, the [benchmark runner](benchmark_runner.md) generates these pipeline steps from a model and dataset matrix.
+
 The Pipeline runs a **DAG of independent experiment steps**, scheduled in
 parallel across your available GPUs/CPU, unattended — the recommended
 workflow when you need to launch an entire experiment matrix (data-prep

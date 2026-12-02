@@ -1,0 +1,11 @@
+mode: run-benchmark
+benchmark_runner:
+  models: [{name: rcf}]
+  public: {datasets: [m-eurosat]}
+  seeds: [0]
+  run:
+    input: {bands: rgb, normalization: dataset, image_size: 224}
+    runtime: {device: cpu, batch_size: 16, workers: 0}
+  compare:
+    views: [{task: classification, method: knn5, bands: rgb, normalization: bandspec_zscore}]
+    aggregations: [avg_rank]

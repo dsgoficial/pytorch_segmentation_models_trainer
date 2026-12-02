@@ -17,7 +17,6 @@
  ***************************************************************************/
 """
 
-import csv
 import dataclasses
 import json
 import logging
@@ -33,6 +32,7 @@ from typing import Dict, List, Optional, Set, Tuple, Union
 
 import pandas as pd
 from omegaconf import DictConfig, OmegaConf
+from ..runner_core import RunStateStore, SummaryWriter, run_isolated
 
 from pytorch_segmentation_models_trainer.utils.spatial_kfold import SpatialKFoldSplitter
 from pytorch_segmentation_models_trainer.utils.resume_utils import has_resume_state
@@ -102,8 +102,7 @@ def _seed_subprocess_worker(yaml_cfg: str, output_dir: str, result_path: str) ->
         test_m = {
             k: v
             for k, v in all_metrics.items()
-            if k.startswith("test/")
-            or k.endswith("/test")
+            if k.startswith("test/") or k.endswith("/test")
             # AIO2 run diagnostics (act_triggered, resume_epoch, ...): kept with
             # the test metrics so they land in summary.csv next to the score
             # they qualify — a run where ACT never fired is not an AIO2 result.
@@ -304,11 +303,7 @@ class ExperimentsRunner:
             (possibly empty) set of ``run_idx`` values to force individually.
         """
         overwrite = self.runner_cfg.get("overwrite", None)
-        if overwrite is None or overwrite is False:
-            return set()
-        if overwrite is True:
-            return True
-        return {int(i) for i in overwrite}
+        return RunStateStore.overwrite(overwrite, int)
 
     def _should_force(self, run_idx: int, overwrite: Union[bool, Set[int]]) -> bool:
         """Whether ``run_idx`` must be forced to re-run despite being complete."""
@@ -333,7 +328,11 @@ class ExperimentsRunner:
             redo: ``True`` when re-running a *completed* run (``overwrite``
                 or a stale seed) — always cleaned.
         """
-        if not redo and self.cfg.get("resumable", False) and has_resume_state(output_dir):
+        if (
+            not redo
+            and self.cfg.get("resumable", False)
+            and has_resume_state(output_dir)
+        ):
             logger.info(
                 "ExperimentsRunner — %s was interrupted; keeping it to resume.",
                 output_dir,
@@ -567,13 +566,11 @@ class ExperimentsRunner:
                 else None
             ),
         }
-        with open(self._state_path(), "w") as f:
-            json.dump(state, f, indent=2)
+        RunStateStore(self._state_path()).save(state)
 
     def _load_state(self) -> dict:
         """Load state from ``runner_state.json``."""
-        with open(self._state_path()) as f:
-            return json.load(f)
+        return RunStateStore(self._state_path()).load()
 
     # ------------------------------------------------------------------
     # Core execution
@@ -627,18 +624,15 @@ class ExperimentsRunner:
 
         start = time.perf_counter()
         ctx = mp.get_context("spawn")
-        p = ctx.Process(
-            target=_seed_subprocess_worker,
-            args=(yaml_cfg, output_dir, result_path),
+        exit_code = run_isolated(
+            ctx, _seed_subprocess_worker, (yaml_cfg, output_dir, result_path)
         )
-        p.start()
-        p.join()
         elapsed = time.perf_counter() - start
 
-        if p.exitcode != 0:
+        if exit_code != 0:
             raise RuntimeError(
                 f"ExperimentsRunner: run {run_idx} (seed={seed}) subprocess "
-                f"exited with code {p.exitcode}. Check logs in {output_dir}."
+                f"exited with code {exit_code}. Check logs in {output_dir}."
             )
 
         with open(result_path) as f:
@@ -975,9 +969,7 @@ class ExperimentsRunner:
                 force = self._should_force(run_idx, overwrite)
                 prior = completed_by_idx.get(run_idx)
                 stale = prior is not None and (
-                    prior.shots != shots
-                    or prior.draw != draw
-                    or prior.seed != seed
+                    prior.shots != shots or prior.draw != draw or prior.seed != seed
                 )
                 if prior is not None and stale:
                     logger.info(
@@ -1136,10 +1128,7 @@ class ExperimentsRunner:
                     )
                 )
 
-        with open(summary_path, "w", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
+        SummaryWriter.write(summary_path, fieldnames, rows)
 
         logger.info("ExperimentsRunner — summary saved to %s", summary_path)
 

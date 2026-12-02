@@ -76,6 +76,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+benchmark = ["geo-eval-harness==0.5.0", "evaluma>=0.3"]
+benchmark-lora = ["pytorch_segmentation_models_trainer[benchmark]", "peft>=0.21"]
 tests = [
     "pytest",
     "parameterized",
@@ -87,7 +89,7 @@ tests = [
 ]
 transformers = [
     "transformers>=4.30.0",
-    "peft>=0.6.0",
+    "peft>=0.21",
     "timm>=0.9.0",
 ]
 gee = [
@@ -120,6 +122,10 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["pytorch_segmentation_models_trainer"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"LICENSES/geo-eval-harness-MIT.txt" = "pytorch_segmentation_models_trainer/LICENSES/geo-eval-harness-MIT.txt"
+"THIRD_PARTY_NOTICES.md" = "pytorch_segmentation_models_trainer/THIRD_PARTY_NOTICES.md"
+
 [tool.uv]
 managed = true
 # gpu-ml (RAPIDS: cuml/cucim/cupy) transitively pins the whole CUDA stack to
@@ -129,6 +135,8 @@ managed = true
 # last CUDA-12-compatible release (2.4.1). Forking gpu-ml into its own
 # resolution branch lets the main dependency set track current torch freely.
 conflicts = [
+    [{ extra = "gpu-ml" }, { extra = "benchmark" }],
+    [{ extra = "gpu-ml" }, { extra = "benchmark-lora" }],
     [
         { extra = "gpu-ml" },
         { extra = "tests" },

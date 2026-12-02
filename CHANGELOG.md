@@ -1,5 +1,20 @@
 # Unreleased
 
+## Geospatial model benchmarks
+
+- New `mode: run-benchmark` (`tools/benchmark/BenchmarkRunner`): expands models × datasets × seeds × backends × spatial folds into one `PipelineRunner` step each, so GPU scheduling, resume by step name, logs and `on_error` come from the existing pipeline. Public datasets (track A) run the `geo-eval-harness` CLI with its unchanged protocol, so results are comparable to the harness reference CSVs; private datasets (track B) run the new `mode: benchmark-eval`. Schema in `config_definitions/benchmark_runner_config.py`, example in `conf/examples/benchmark_runner.yaml`, guide in `website/docs/user-guide/benchmark_runner.md`.
+- `mode: benchmark-eval` evaluates one private split with either the `harness` backend (harness KNN/logistic/segmentation probes on raw tiles, per-band statistics measured on the training fold only) or the `native` backend (full Lightning `train()`, optionally initializing the encoder from a checkpoint). Both write `EvaluationResult` CSV rows.
+- `SmtBenchModel` exposes the encoder of any SMP-style pytorch-smt model to the harness (`model.target`), rejecting band orders that differ from the pretraining bands; `mode: benchmark-layers` prints encoder module names and output shapes to fill `segmentation_layers`.
+- Consolidation writes `summary.csv` (seed mean/std per protocol), `ranking.csv` (average rank, ELO with bootstrap CI, improvability via `evaluma`), `exclusions.csv` (models missing datasets in a view) and `statistics.csv` (Friedman + Nemenyi critical difference, with a PNG diagram when significant). Seeds are averaged before ranking, and private folds are averaged per parent dataset before the significance test.
+- New optional extras `benchmark` (`geo-eval-harness==0.5.0`, `evaluma>=0.3`) and `benchmark-lora`; the harness is imported lazily and its version is checked on entry. Ranking, view selection and layer discovery are adapted from geo-eval-harness (MIT); see `THIRD_PARTY_NOTICES.md` and `LICENSES/`.
+- `PipelineStep.command_cwd`: working directory for external command steps (the harness resolves `data/` relative to it).
+- `compute_stats(..., include_range=True)` also returns per-channel minima and maxima; accumulation now uses float64.
+- The `transformers` extra now requires `peft>=0.21` (needed by the harness LoRA path); `setup.py` now declares `python_requires=">=3.12"`, matching `pyproject.toml`.
+
+## Runner core
+
+- New `tools/runner_core` shared by `ExperimentsRunner` and `PipelineRunner`: `RunStateStore` (state JSON now replaced atomically; `runner_state.json` and `pipeline_state.json` keep their schemas, so in-progress runs still resume), `run_isolated`, `SummaryWriter` and the GPU `ResourcePool` (moved from `pipeline_runner._ResourcePool`, still importable under that name).
+
 ## Security: dependency updates for open Dependabot alerts
 
 - `uv.lock`: aiohttp 3.14.5, certifi 2026.10.23, filelock 4.2.12, hydra-core 1.3.8, mako 1.4.3, multidict 7.2.1, pillow 13.0.0, pyasn1 0.6.5, setuptools 84.2.1, urllib3 2.8.0 (yarl 1.25.1 follows multidict). torch is unchanged: the main resolution already has 2.13.0, and the remaining alerts refer to 2.4.1 in the `gpu-ml` fork, which the CUDA 12 RAPIDS stack holds back.

@@ -176,6 +176,18 @@ class TestComputeStats(BasicTestCase):
             assert abs(mean[c] - 0.5) < 1e-4, f"ch{c} mean {mean[c]}"
             assert abs(std[c] - 0.2) < 1e-4, f"ch{c} std {std[c]}"
 
+    def test_include_range_returns_extrema(self):
+        ds = _BinaryDataset(n=8, C=3)
+        result = compute_stats(
+            ds, batch_size=3, num_workers=0, progress=False, include_range=True
+        )
+        assert len(result) == 4
+        mean, std, low, high = result
+        for c in range(3):
+            assert abs(mean[c] - 0.5) < 1e-6 and abs(std[c] - 0.2) < 1e-6
+            assert abs(low[c] - 0.3) < 1e-6 and abs(high[c] - 0.7) < 1e-6
+        assert all(isinstance(v, float) for v in mean + std + low + high)
+
     def test_empty_dataset_raises(self):
         ds = _EmptyDataset()
         with self.assertRaises(RuntimeError):

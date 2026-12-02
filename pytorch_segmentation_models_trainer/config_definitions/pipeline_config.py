@@ -88,6 +88,7 @@ class PipelineStep:
             unique within the pipeline. Identity is by name, not list
             position, so reordering or inserting steps never confuses
             resume.
+        command_cwd: Working directory for an external command step.
         config_dir: Directory passed as ``--config-dir`` to ``pytorch-smt``.
             Ignored when ``command`` is set.
         config_name: Config file name (without extension) passed as
@@ -140,6 +141,7 @@ class PipelineStep:
     depends_on: List[str] = field(default_factory=list)
     gpus: int = 0
     vram_gb: Optional[float] = None
+    command_cwd: Optional[str] = None
 
 
 @dataclass

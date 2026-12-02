@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
+import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from omegaconf import OmegaConf
 from pytorch_segmentation_models_trainer.main import main
 
@@ -38,6 +39,35 @@ class TestMainRouting(unittest.TestCase):
         self.cfg.mode = "convert-dataset"
         main(self.cfg)
         self.assertTrue(mock_convert.called)
+
+    def _route_benchmark(self, mode, module, attribute):
+        fake = MagicMock()
+        name = f"pytorch_segmentation_models_trainer.tools.benchmark.{module}"
+        with patch.dict(sys.modules, {name: fake}):
+            self.cfg.mode = mode
+            result = main(self.cfg)
+        return getattr(fake, attribute), result
+
+    def test_routes_to_run_benchmark(self):
+        runner, result = self._route_benchmark(
+            "run-benchmark", "benchmark_runner", "BenchmarkRunner"
+        )
+        runner.assert_called_once_with(self.cfg)
+        self.assertIs(result, runner.return_value.run.return_value)
+
+    def test_routes_to_benchmark_eval(self):
+        evaluate, result = self._route_benchmark(
+            "benchmark-eval", "eval_worker", "evaluate"
+        )
+        evaluate.assert_called_once_with(self.cfg)
+        self.assertIs(result, evaluate.return_value)
+
+    def test_routes_to_benchmark_layers(self):
+        inspect, result = self._route_benchmark(
+            "benchmark-layers", "inspect_layers", "inspect_layers"
+        )
+        inspect.assert_called_once_with(self.cfg)
+        self.assertIs(result, inspect.return_value)
 
     def test_raises_on_invalid_mode(self):
         self.cfg.mode = "invalid"
