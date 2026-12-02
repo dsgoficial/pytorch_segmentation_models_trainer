@@ -88,7 +88,8 @@ def compute_stats(
     batch_size: int = 64,
     num_workers: int = 4,
     progress: bool = True,
-) -> Tuple[List[float], List[float]]:
+    include_range: bool = False,
+) -> tuple[list[float], ...]:
     """Compute per-channel mean and std by streaming through *dataset*.
 
     Args:
@@ -97,9 +98,11 @@ def compute_stats(
         batch_size: DataLoader batch size.
         num_workers: DataLoader worker count.
         progress: Show tqdm progress bar.
+        include_range: Also return per-channel minima and maxima in input units.
 
     Returns:
         Tuple of (mean, std) as lists of floats rounded to 6 decimal places.
+        With ``include_range``, (mean, std, min, max) as unrounded lists.
 
     Raises:
         RuntimeError: If the dataset yields no samples.
@@ -123,19 +126,28 @@ def compute_stats(
 
     channel_sum: Optional[torch.Tensor] = None
     channel_sq_sum: Optional[torch.Tensor] = None
+    channel_min = channel_max = None
     n_pixels = 0
 
     for batch in iterable:
-        images = batch["image"].float()
+        images = batch["image"].double()
 
         if images.ndim == 3:
             images = images.unsqueeze(0)
 
         B, C, H, W = images.shape
         if channel_sum is None:
-            channel_sum = torch.zeros(C)
-            channel_sq_sum = torch.zeros(C)
+            channel_sum = torch.zeros(C, dtype=torch.float64)
+            channel_sq_sum = torch.zeros(C, dtype=torch.float64)
 
+        if include_range:
+            low, high = images.amin((0, 2, 3)), images.amax((0, 2, 3))
+            channel_min = (
+                low if channel_min is None else torch.minimum(channel_min, low)
+            )
+            channel_max = (
+                high if channel_max is None else torch.maximum(channel_max, high)
+            )
         channel_sum += images.sum(dim=[0, 2, 3])
         channel_sq_sum += (images**2).sum(dim=[0, 2, 3])
         n_pixels += B * H * W
@@ -145,6 +157,8 @@ def compute_stats(
 
     mean = channel_sum / n_pixels
     std = (channel_sq_sum / n_pixels - mean**2).clamp(min=0) ** 0.5
+    if include_range:
+        return mean.tolist(), std.tolist(), channel_min.tolist(), channel_max.tolist()
     return [round(v, 6) for v in mean.tolist()], [round(v, 6) for v in std.tolist()]
 
 

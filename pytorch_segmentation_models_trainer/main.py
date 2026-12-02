@@ -94,6 +94,24 @@ def main(cfg: DictConfig):
         )
 
         return ExperimentsRunner(cfg).run()
+    elif cfg.mode == "run-benchmark":
+        from pytorch_segmentation_models_trainer.tools.benchmark.benchmark_runner import (
+            BenchmarkRunner,
+        )
+
+        return BenchmarkRunner(cfg).run()
+    elif cfg.mode == "benchmark-eval":
+        from pytorch_segmentation_models_trainer.tools.benchmark.eval_worker import (
+            evaluate,
+        )
+
+        return evaluate(cfg)
+    elif cfg.mode == "benchmark-layers":
+        from pytorch_segmentation_models_trainer.tools.benchmark.inspect_layers import (
+            inspect_layers,
+        )
+
+        return inspect_layers(cfg)
     elif cfg.mode == "run-pipeline":
         from pytorch_segmentation_models_trainer.tools.experiments_runner.pipeline_runner import (
             PipelineRunner,

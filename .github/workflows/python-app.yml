@@ -13,6 +13,16 @@ permissions:
   contents: read
 
 jobs:
+  benchmark:
+    runs-on: macos-latest
+    env:
+      OMP_NUM_THREADS: 1
+    steps:
+    - uses: actions/checkout@v7
+    - uses: astral-sh/setup-uv@v10.0.1
+    - run: uv sync --python 3.13 --frozen --extra benchmark --extra tests
+    - run: uv run --no-sync pytest tests/test_benchmark_runner.py tests/test_runner_core.py -q
+
   build:
 
     runs-on: ubuntu-latest
