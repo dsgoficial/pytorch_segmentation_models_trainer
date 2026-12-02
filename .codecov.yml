@@ -33,6 +33,10 @@ flags:
     paths:
       - pytorch_segmentation_models_trainer/
     carryforward: true
+  benchmark:
+    paths:
+      - pytorch_segmentation_models_trainer/
+    carryforward: true
 
 comment:
   layout: "reach,diff,flags,files,footer"
