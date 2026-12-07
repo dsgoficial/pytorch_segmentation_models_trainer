@@ -428,6 +428,14 @@ class GFSSModel(Model):
         if cached is not None:
             return cached.to(x.device)
         feats = self.model.features(x)
+        if not self._test_feat_cache_path:
+            # Without disk persistence the cache only serves to dedupe passes
+            # within one batch (identity vs TTA "rot0"), so drop other
+            # batches' entries: holding the whole epoch (all batches x all TTA
+            # views of full-res decoder features) in RAM grows without bound
+            # (~290 GB on the OEM test set with d8) and gets OOM-killed.
+            for k in [k for k in self._test_feat_cache if k[:2] != key[:2]]:
+                del self._test_feat_cache[k]
         self._test_feat_cache[key] = feats.detach().to("cpu")
         self._test_feat_cache_dirty = True
         return feats

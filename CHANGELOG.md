@@ -1,5 +1,9 @@
 # Unreleased
 
+## Bug fixes (GFSS eval feature cache)
+
+- `GFSSModel`: without `gfss.test_feature_cache_dir`, the in-memory eval feature cache now keeps only the current batch's entries (enough for the identity/TTA `rot0` dedupe). It used to hold every batch × every TTA view of full-resolution decoder features for the whole epoch: ~290 GB on the OpenEarthMap test set with `d8`, which got the process OOM-killed. With disk persistence on, behaviour is unchanged.
+
 ## Geospatial model benchmarks
 
 - New `mode: run-benchmark` (`tools/benchmark/BenchmarkRunner`): expands models × datasets × seeds × backends × spatial folds into one `PipelineRunner` step each, so GPU scheduling, resume by step name, logs and `on_error` come from the existing pipeline. Public datasets (track A) run the `geo-eval-harness` CLI with its unchanged protocol, so results are comparable to the harness reference CSVs; private datasets (track B) run the new `mode: benchmark-eval`. Schema in `config_definitions/benchmark_runner_config.py`, example in `conf/examples/benchmark_runner.yaml`, guide in `website/docs/user-guide/benchmark_runner.md`.

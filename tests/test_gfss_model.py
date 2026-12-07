@@ -1071,6 +1071,33 @@ class TestEvalFeatureCache:
         m = GFSSModel(_cfg(base_ckpt[0])).eval()
         assert m._feature_cache_path("some.csv", None) is None
 
+    def test_in_memory_cache_bounded_to_current_batch_without_disk(self, base_ckpt):
+        """Without test_feature_cache_dir, only the current batch's features
+        stay in RAM (all batches x all TTA views of an epoch blew up to
+        ~290 GB on the OEM test set), while the identity/rot0 dedupe within a
+        batch still holds: one backbone pass per (batch, TTA view)."""
+        cfg = _cfg(
+            base_ckpt[0],
+            tta_mode="d8",
+            test_dataset=_ds(right=1, corner=3, window_index_cache="query.csv"),
+        )
+        cfg.hyperparameters.batch_size = 1
+        m = GFSSModel(cfg).eval()
+        m.on_fit_start()
+        m.on_test_start()
+        calls = []
+        original = m.model.features
+        m.model.features = lambda x: (calls.append(x.shape), original(x))[1]
+        m.log_dict = MagicMock()
+        n_batches = 0
+        for i, batch in enumerate(m.test_dataloader()):
+            m.test_step(batch, i)
+            n_batches += 1
+        assert n_batches > 1
+        assert {k[:2] for k in m._test_feat_cache} == {("test", n_batches - 1)}
+        assert len(m._test_feat_cache) == 8
+        assert len(calls) == 8 * n_batches
+
     def test_path_changes_with_augmentations(self, base_ckpt, tmp_path):
         cfg = _cfg(base_ckpt[0])
         cfg.gfss.test_feature_cache_dir = str(tmp_path)
